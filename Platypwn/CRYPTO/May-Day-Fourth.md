@@ -5,14 +5,13 @@
 **Category:** Crypto  
 **Challenge:** May Day Fourth
 
-
 ### Overview
 
 The challenge exposes a small command-line service that authenticates commands with a reduced-round MD4 construction. Each connection gets a fresh 32-byte secret. The service reveals several randomly generated message and tag pairs, then accepts messages beginning with a known 24-byte prefix if their tag is valid.
 
-The goal is to recover enough of the secret IV to authenticate a command beginning with `give me a flag!`.
+My goal was to recover the unknown IV words and authenticate the exact flag command, `give me a flag!.`, using the same connection.
 
-The exploit uses the message verification endpoint to obtain tags for carefully modified observations:
+I used the message verification endpoint as an oracle for carefully modified observations:
 
 ```text
 Known message and truncated tag
@@ -42,7 +41,7 @@ W0, W8, W4, W12, W2, W10, W6, W14
 
 The operation indices below are **zero-based**. Rounds 1 and 2 use indices `0–7` and `8–15`; round 3 uses `16–23`. In round 3, `W10` is its sixth word, at operation `21` (the 22nd operation overall). It is unused before then, so changing `W10` leaves the state through operation `20` unchanged.
 
-For clarity, the solver names the successive updated words around this point:
+To track the relevant state, I named the successive updated words around this point:
 
 | Solver name | MD4 register | State after operation |
 | --- | --- | --- |
@@ -69,7 +68,7 @@ Operation `21` rotates left by 9 bits. To change `q25` to a chosen value `q25'`,
 W10' = W10 + ROR9(q25') - ROR9(q25)  (mod 2^32)
 ```
 
-For a concrete calculation, an earlier saved observation had `W10 = 0x7b745e36`, `q25 = 0xc73e02a0`, and `q26 = 0xa548f298`. For `k = 31`, setting `q25' = q25 XOR 0x80000000 = 0x473e02a0` gives `W10' = 0x7b345e36`. The script writes this little-endian word at message offset `40`. This saved observation was from a different connection; its tag cannot be reused for the final session. In the successful run, the first modified message (`k = 31`) produced an accepted tag after eight verification attempts. The transcript recorded the acceptance count, but not that tag's hex bytes.
+In an earlier observation, I recorded `W10 = 0x7b745e36`, `q25 = 0xc73e02a0`, and `q26 = 0xa548f298`. For `k = 31`, setting `q25' = q25 XOR 0x80000000 = 0x473e02a0` gives `W10' = 0x7b345e36`. I wrote this little-endian word at message offset `40`. Since that observation came from an earlier connection, I used the same method with fresh observations in the final session. The first modified message (`k = 31`) produced an accepted tag after eight verification attempts.
 
 Why are there only two candidates for `q26'`? Operation `22` computes `H(q25, q24, q23) = q25 XOR q24 XOR q23`. Flipping one bit of `q25` toggles exactly that bit of `H`, while `q24`, `q23`, and the message word stay fixed. Viewed as an integer before the 11-bit rotation, the input therefore changes by either `+2^k` or `-2^k`, depending on the original bit. Thus:
 
@@ -77,13 +76,13 @@ Why are there only two candidates for `q26'`? Operation `22` computes `H(q25, q2
 q26' = ROL11(ROR11(q26) ± 2^k)
 ```
 
-The final operation also has an enumerable set of possible output differences. For each modified message, the script constructs candidate 15-byte tags and submits them to the service. The server's response identifies the valid tag. Processing bits from 31 down to 0 yielded all 32 accepted modified-message pairs after **583 verification attempts**.
+The final operation also has an enumerable set of possible output differences. For each modified message, I generated candidate 15-byte tags and submitted them to the verification endpoint, using its response to identify the valid one. Working from bit 31 down to bit 0, I recovered all 32 accepted modified-message pairs after **583 verification attempts**.
 
 This use of the high bit follows a known differential property of MD4's XOR round. The chosen-message construction and candidate bounds here come from the challenge's reduced schedule and its verification oracle.
 
 ### Recovering the secret IV words
 
-The accepted pairs reveal differences in the state after operations `21` and `22`. The sign of the change before the operation-22 rotation reveals one bit of `U = q24 XOR q23` for each `k < 31`. The sign cannot distinguish the top bit because `+2^31` and `-2^31` coincide modulo `2^32`. At operation `23`, the observed `B_out` difference restricts the XOR input containing `q24`. The solver enumerates the few uncertain carry choices in that rotated addition, intersects their consistent bit values, and thereby recovers 31 bits of `q24`. The successful run left one bit of `q24` and one bit of `U` to enumerate.
+I used the accepted pairs to recover state differences after operations `21` and `22`. The sign of the change before the operation-22 rotation reveals one bit of `U = q24 XOR q23` for each `k < 31`. The sign cannot distinguish the top bit because `+2^31` and `-2^31` coincide modulo `2^32`. At operation `23`, the observed `B_out` difference restricts the XOR input containing `q24`. I enumerated the remaining carry possibilities in that rotated addition and intersected the consistent bit values to recover 31 bits of `q24`. This left one bit of `q24` and one bit of `U` to enumerate.
 
 For each remaining candidate, the last MD4 step gives `q27`. Feed-forward then yields:
 
@@ -92,7 +91,7 @@ B = B_out - q27  (mod 2^32)
 A = A_out - q24   (mod 2^32)
 ```
 
-Because the first digest byte was truncated, there are 256 possible values for the low byte of `A_out`. The script checks those possibilities against two independent observed message and tag pairs. The recovered hidden words were:
+Because the first digest byte was truncated, there are 256 possible values for the low byte of `A_out`. I tested those possibilities against two independent observed message/tag pairs. I recovered the hidden words:
 
 ```text
 A = d1ccb9fd
@@ -101,27 +100,27 @@ B = 6702b1da
 
 ### Forging the flag command
 
-With the full IV recovered, the service's MD4 implementation can compute a valid truncated tag for any command with the known prefix. The forged command was:
+With the full IV recovered, I computed a valid truncated tag using the service's reduced MD4 construction. I submitted the exact command bytes:
 
 ```text
 <known 24-byte prefix> || give me a flag!.
 ```
 
-The service accepted it and returned the flag.
+The service accepted my forged command and returned the flag.
 
 ### Exploit flow
 
-1. Open one connection and request two observations.
-2. Recover `q25` and `q26` from the truncated tag and known `C` and `D`.
-3. For each bit from 31 to 0, modify only `W10` and enumerate candidate tags.
-4. Use the verification response to identify each valid tag.
-5. Recover the remaining bits of `q24` and `U`, then calculate `A` and `B`.
-6. Validate the recovered IV against both observations.
-7. Compute the tag for `give me a flag!.` and submit it on the same connection.
+1. I opened a single connection and collected two message/tag observations.
+2. I derived `q25` and `q26` from the truncated tag and the known `C` and `D` words.
+3. I modified only `W10`, working from bit 31 down to bit 0, and generated candidate tags for each modified message.
+4. I used the verification responses to identify the valid tag for every bit position.
+5. I recovered the remaining bits of `q24` and `U`, then calculated the unknown IV words `A` and `B`.
+6. I checked the recovered IV against both original observations.
+7. I forged the tag for the exact command `give me a flag!.` and submitted it on the same connection.
 
 ### Complete exploit
 
-The following is the Python solver used in the successful run. It implements the reduced MD4 locally, obtains two observations, tests candidate tags on the same connection, recovers the IV, and submits the forged command. Set `MAYDAY_HOST` and `MAYDAY_PORT` to the active challenge instance; the historical address in the default value may no longer be live.
+I used the Python solver below to implement the reduced MD4 locally, collect two observations, test candidate tags in the same connection, recover the IV, and submit the forged command. To reproduce the attack, set `MAYDAY_HOST` and `MAYDAY_PORT` to an active challenge instance; the default address is the historical endpoint.
 
 ```python
 import os
@@ -232,7 +231,7 @@ def make_candidates(msg, tag, q25, q26, bout, c, d, k,
             if (mask >> j & 1) and not (known_mask >> j & 1)
         ]
         if len(free) > 18:
-            raise RuntimeError(f"Busca de candidatos ampla no bit {k}")
+            raise RuntimeError(f"Candidate search too broad at bit {k}")
 
         for h in expand(fixed_h, free):
             delta_h = ((h ^ mask) - h) & MASK
@@ -258,7 +257,7 @@ def learn(k, new_tag, q25, q26, bout, c, d,
     q26_new = (c_new - c) & MASK
 
     if q25_new != (q25 ^ bit):
-        raise RuntimeError(f"Estado D inconsistente no bit {k}")
+        raise RuntimeError(f"Inconsistent D state at bit {k}")
    
     if k < 31:
         delta = (ror(q26_new, 11) - ror(q26, 11)) & MASK
@@ -267,7 +266,7 @@ def learn(k, new_tag, q25, q26, bout, c, d,
         elif delta == (-bit) & MASK:
             input_bit = 1
         else:
-            raise RuntimeError(f"Passo 22 inconsistente no bit {k}")
+            raise RuntimeError(f"Inconsistent step 22 at bit {k}")
         u_value |= (input_bit ^ ((q25 >> k) & 1)) << k
         u_mask |= bit
    
@@ -288,13 +287,13 @@ def learn(k, new_tag, q25, q26, bout, c, d,
             fixed_zeros &= (~h) & MASK
 
     if not valid:
-        raise RuntimeError(f"Passo 23 inconsistente no bit {k}")
+        raise RuntimeError(f"Inconsistent step 23 at bit {k}")
 
     new_mask = mask & (fixed_ones | fixed_zeros)
     new_v = (fixed_ones ^ (r0 & new_mask)) & new_mask
 
     if (known_v ^ new_v) & known_mask & new_mask:
-        raise RuntimeError(f"Bits contraditórios de q24 no bit {k}")
+        raise RuntimeError(f"Contradictory q24 bits at bit {k}")
 
     known_v = (known_v & (~new_mask & MASK)) | new_v
     known_mask |= new_mask
@@ -304,11 +303,11 @@ def recover_iv(msg, tag, msg2, tag2, c, d, q25, q26, bout,
                known_mask, known_v, u_mask, u_value):
     missing_v = [j for j in range(32) if not (known_mask >> j & 1)]
     missing_u = [j for j in range(32) if not (u_mask >> j & 1)]
-    print(f"Bits finais a testar: q24={len(missing_v)}, U={len(missing_u)}",
+    print(f"Remaining bits to test: q24={len(missing_v)}, U={len(missing_u)}",
           flush=True)
 
     if len(missing_v) + len(missing_u) > 12:
-        raise RuntimeError("Restaram bits demais; envie a saída para ajustarmos")
+        raise RuntimeError("Too many unresolved bits to enumerate")
 
     high_a = int.from_bytes(tag[:3], "little") << 8
     w14 = len(msg) * 8
@@ -327,7 +326,7 @@ def recover_iv(msg, tag, msg2, tag2, c, d, q25, q26, bout,
                 if md4(msg2, iv)[1:] == tag2:
                     return iv
 
-    raise RuntimeError("Nenhum IV validou as duas observações")
+    raise RuntimeError("No IV matched both observations")
 
 host = os.environ.get("MAYDAY_HOST", "10.83.15.149")
 port = int(os.environ.get("MAYDAY_PORT", "1337"))
@@ -340,7 +339,7 @@ with socket.create_connection((host, port), timeout=15) as sock:
         while b"> " not in pending:
             part = sock.recv(8192)
             if not part:
-                raise EOFError("A instância fechou a conexão")
+                raise EOFError("The instance closed the connection")
             pending.extend(part)
         end = pending.index(b"> ") + 2
         reply = bytes(pending[:end])
@@ -355,7 +354,7 @@ with socket.create_connection((host, port), timeout=15) as sock:
             reply,
         )
         if not matches:
-            raise RuntimeError(f"Observação inesperada: {reply[:400]!r}")
+            raise RuntimeError(f"Unexpected observation: {reply[:400]!r}")
         raw = bytes.fromhex(matches[-1].decode())
         return raw[:55], raw[55:]
 
@@ -376,7 +375,7 @@ with socket.create_connection((host, port), timeout=15) as sock:
                 if b"Command accepted." in reply:
                     winner = candidate
                 elif b"Authentication failed." not in reply:
-                    raise RuntimeError(f"Resposta inesperada: {reply[:400]!r}")
+                    raise RuntimeError(f"Unexpected response: {reply[:400]!r}")
 
             if winner is not None:
                 return winner, tried
@@ -387,7 +386,7 @@ with socket.create_connection((host, port), timeout=15) as sock:
     msg2, tag2 = observe()
 
     if len(msg) != 55 or len(tag) != 15 or msg[:24] != msg2[:24]:
-        raise RuntimeError("Formato das observações diferente do código analisado")
+        raise RuntimeError("Observation format differs from the analyzed implementation")
 
     c, d = struct.unpack_from("<II", msg)
     bout, cout, dout = struct.unpack("<III", tag[3:])
@@ -402,14 +401,14 @@ with socket.create_connection((host, port), timeout=15) as sock:
             known_mask, known_v,
         )
         if attempts + len(candidates) >= 32000:
-            raise RuntimeError("Limite de verificações próximo")
+            raise RuntimeError("Approaching the verification limit")
 
         accepted, used = test_tags(altered, candidates)
         attempts += used
         if accepted is None:
             raise RuntimeError(
-                f"Nenhuma tag aceita no bit {k}; "
-                f"{len(candidates)} candidatas testadas"
+                f"No accepted tag at bit {k}; "
+                f"{len(candidates)} candidates tested"
             )
 
         known_mask, known_v, u_mask, u_value = learn(
@@ -417,8 +416,8 @@ with socket.create_connection((host, port), timeout=15) as sock:
             known_mask, known_v, u_mask, u_value,
         )
         print(
-            f"bit {k:2}: tag aceita; "
-            f"{attempts} verificações acumuladas",
+            f"bit {k:2}: tag accepted; "
+            f"{attempts} cumulative verifications",
             flush=True,
         )
 
@@ -426,7 +425,7 @@ with socket.create_connection((host, port), timeout=15) as sock:
         msg, tag, msg2, tag2, c, d, q25, q26, bout,
         known_mask, known_v, u_mask, u_value,
     )
-    print(f"64 bits recuperados: A={iv[0]:08x} B={iv[1]:08x}", flush=True)
+    print(f"64 bits recovered: A={iv[0]:08x} B={iv[1]:08x}", flush=True)
 
     target = msg[:24] + b"give me a flag!."
     forged_tag = md4(target, iv)[1:]
@@ -435,7 +434,7 @@ with socket.create_connection((host, port), timeout=15) as sock:
     print(result)
 
     if "PP{" not in result:
-        raise RuntimeError("IV recuperado, mas a resposta final não contém a flag")
+        raise RuntimeError("IV recovered, but the final response does not contain the flag")
 ```
 
 ### Flag
