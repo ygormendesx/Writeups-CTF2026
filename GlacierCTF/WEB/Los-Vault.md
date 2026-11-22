@@ -2,7 +2,7 @@
 
 **GlacierCTF 2026**
 
-**Category:** Web 
+**Category:** Web
 **Challenge:** LosVault
 
 ### Overview
