@@ -7,80 +7,86 @@
 
 ### Overview
 
-LosVault presents itself as a private storage service with auditable operations. Its transparency page exposes an index of captured HTTPS sessions, including their TLS cipher suites and capture sizes. I focused on the TLS captures to recover an internal HTTP recovery request and the proof returned by the server.
-
-The key recovery path was:
+LosVault is a private storage application with an audit/transparency interface. I investigated a captured HTTPS review session for vault record `1213`, decrypted its TLS traffic with the corresponding RSA private key, recovered a server-generated integrity code, and submitted that code through the record's verification form. The application returned the flag.
 
 ```text
-LosVault transparency page
-    → TLS capture index
-    → captured HTTPS session and RSA private key
-    → offline TLS decryption with TShark
-    → GET /internal/recovery?entry_id=1213
-    → HTTP 200 with a recovery proof
-    → application recovery verification
-    → accepted CTF flag
+Vault evidence record #1213
+    → download its recorded TLS PCAP
+    → use the matching RSA private key for offline TLS decryption
+    → recover GET /internal/recovery?entry_id=1213 and its HTTP 200 body
+    → decode proof=<integrity code>
+    → POST recovery_code to /vault/evidence/1213/verify
+    → HTTP 200 / RECOVERY VERIFIED / flag in response HTML
 ```
 
-I recovered the proof from the decrypted traffic, then reached the application’s **RECOVERY VERIFIED** result and submitted the flag successfully. I no longer have the exact request used in the proof-submission step, so I have not reconstructed that part from memory.
+### Finding the evidence record and PCAP
 
-### The transparency page
+I started with the transparency page, which indexed recorded HTTPS sessions using `TLS_RSA_WITH_AES_128_GCM_SHA256`. Rather than pursue the public health-check string in the feed, I followed the evidence record for entry `1213` and focused on its recorded TLS session.
 
-I saved the transparency page locally as:
+I retained the record page as `evidence_1213_inspection.html` and its JSON representation as `evidence_1213.json`. The latter contains this TLS capture metadata:
 
-```text
-/root/fork3/losvault/page__transparency.html
+```json
+{
+  "captured_at": "2026-11-20T20:40:46+00:00",
+  "cipher_suite": "TLS_RSA_WITH_AES_128_GCM_SHA256",
+  "download_url": "/vault/evidence/1213/tls.pcap",
+  "size_bytes": 2211
+}
 ```
 
-I found a **TLS CAPTURE INDEX** containing **20 captures**. Entries included session identifiers such as `#0241`, `#0207`, and `#0249`, and used the cipher suite:
+The page exposed a **Download TLS PCAP** link at `/vault/evidence/1213/tls.pcap`. The retained HTTP response headers show `HTTP/1.1 200 OK`, `Content-Type: application/vnd.tcpdump.pcap`, `Content-Length: 2211`, and the attachment filename `trust-vault-1213.pcap`.
 
-```text
-TLS_RSA_WITH_AES_128_GCM_SHA256
-```
-
-The page also displayed a public reference event with a routine health-check payload:
-
-```text
-EVLT1|HTTPS|BOT|HEALTHCHECK_|BODY=status=ok;message=scheduled policy scan completed;transport=verified;signature_cache=refreshed;queue=healthy;note=all routine checks passed
-```
-
-The page identified this as a public operational payload, **not** cryptographic key material. I set it aside and followed the capture index instead.
-
-### Why the TLS cipher suite mattered
-
-`TLS_RSA_WITH_AES_128_GCM_SHA256` is a TLS 1.2 RSA key-exchange cipher suite. With the server RSA private key, a packet analyzer can, for an eligible non-ephemeral RSA handshake, recover the pre-master secret and derive the traffic keys. This is different from ECDHE-based sessions, where obtaining the server private key alone is insufficient to decrypt previously captured traffic.
-
-For the TLS analysis, I worked with these files:
-
-```text
-/root/fork3/losvault/evidence_1213_tls.pcap
-/root/fork3/losvault/losvault_internal_rsa.pem
-```
-
-I did not preserve the original commands used to obtain these two files, so I am not reproducing those commands here.
-
-### Decrypting the captured HTTPS exchange
-
-I used TShark with the captured traffic and the RSA private key to inspect the decrypted HTTP exchange. The following command reproduces the inspection using those files:
+I saved the capture as `evidence_1213_tls.pcap`. With `BASE_URL` set to the challenge instance URL and `session.cookies` containing an authorized session, the corresponding download request is:
 
 ```bash
-tshark -r /root/fork3/losvault/evidence_1213_tls.pcap \
-  -o tls.keys_list:127.0.0.1,9446,http,/root/fork3/losvault/losvault_internal_rsa.pem \
-  -Y http \
-  -T fields -e frame.number -e http.request.method \
-  -e http.request.uri -e http.response.code
+# Replace BASE_URL and supply your own authenticated session.
+curl -fsS -b session.cookies \
+  "$BASE_URL/vault/evidence/1213/tls.pcap" \
+  -o evidence_1213_tls.pcap
 ```
 
-This is a reconstruction of the inspection command, not a verbatim copy from my terminal history. The recorded output below confirms that the TLS decryption worked.
+I reconstructed this command from the saved link and HTTP headers; it is not a verbatim terminal transcript. The original authentication/bootstrap commands were not retained, so I have not invented them.
 
-The protocol summary exposed the HTTP request and response inside TLS:
+### Why the RSA cipher suite mattered
+
+`TLS_RSA_WITH_AES_128_GCM_SHA256` uses RSA key transport, rather than an ephemeral ECDHE exchange. For a capture containing an eligible RSA handshake, possession of the matching server RSA private key permits retrospective derivation of TLS traffic keys. Merely knowing the certificate's public key is insufficient.
+
+I also retained `losvault_internal_rsa.pem` and `losvault_internal_cert.der`. To check that the key matched the certificate, I compared the SHA-256 digests of their DER-encoded public keys. Both matched:
+
+```text
+cd1686554d53f5a41f6fc3304da569df022ae1107ce252d27ba9633394c9f8dd
+```
+
+This confirmed that the key and certificate corresponded. The retained records do not establish how I originally acquired the RSA private key, so that step is not reconstructed here. I also omit the private key itself from the public writeup.
+
+I used the following OpenSSL checks:
+
+```bash
+openssl pkey -in losvault_internal_rsa.pem -pubout -outform DER | sha256sum
+openssl x509 -inform DER -in losvault_internal_cert.der -pubkey -noout \
+  | openssl pkey -pubin -outform DER | sha256sum
+```
+
+### Decrypting the TLS capture with TShark
+
+I used the matching RSA private key to inspect the saved PCAP with TShark. The following command reproduces the important application-level evidence from the retained artifacts:
+
+```bash
+tshark -r evidence_1213_tls.pcap \
+  -o 'tls.keys_list:127.0.0.1,9446,http,losvault_internal_rsa.pem' \
+  -Y http \
+  -T fields \
+  -e frame.number -e http.request.method \
+  -e http.request.uri -e http.response.code \
+  -e http.file_data
+```
+
+This is an equivalent inspection command, not a verbatim terminal transcript; the TLS key-configuration syntax can vary between TShark versions. My retained protocol scan and debug log show that the actual decryption succeeded:
 
 ```text
 12  raw:ip:tcp:tls:http                  GET /internal/recovery?entry_id=1213
 14  raw:ip:tcp:tls:http:data-text-lines  HTTP 200
 ```
-
-The TShark debug output also showed the negotiated cipher and RSA decryption path:
 
 ```text
 ssl_set_cipher found CIPHER 0x009C TLS_RSA_WITH_AES_128_GCM_SHA256
@@ -89,62 +95,91 @@ pre master secret[48]
 master secret[48]
 ```
 
-This confirmed I was decrypting the TLS session and recovering HTTP content, not simply searching the packet capture for readable strings.
-
-### The internal recovery request
-
-The decrypted request targeted an internal recovery endpoint on localhost:
-
-```http
-GET /internal/recovery?entry_id=1213 HTTP/1.1
-Host: localhost
-```
-
-I extracted the HTTP 200 response body in hexadecimal:
+The debug output shows the RSA pre-master-secret recovery and TLS master-secret derivation. I then extracted the HTTP response body as hexadecimal:
 
 ```text
 70726f6f663d35653931366661623934366531663439363937373965396665306662363031640a
 ```
 
-Decoding it produced:
+These bytes represent the decrypted HTTP body, not a hexadecimal proof token. I decoded them to recover the text response:
+
+```bash
+python3 - <<'PYCODE'
+body = '70726f6f663d35653931366661623934366531663439363937373965396665306662363031640a'
+print(bytes.fromhex(body).decode('ascii'), end='')
+PYCODE
+```
 
 ```text
 proof=5e916fab946e1f4969779e9fe0fb601d
 ```
 
-I verified the conversion with:
+The trailing `0a` byte is a newline. The value following `proof=` is the integrity code used in the next step; I took it from the decoded bytes rather than transcribing it manually.
 
-```bash
-python3 - <<'PY'
-raw = '70726f6f663d35653931366661623934366531663439363937373965396665306662363031640a'
-print(bytes.fromhex(raw).decode())
-PY
+### Submitting the integrity code
+
+The saved evidence page identified both the verification endpoint and the expected field name:
+
+```html
+<form method="post" action="/vault/evidence/1213/verify" class="integrity-form">
+  <label for="recovery_code">Integrity code</label>
+  <input id="recovery_code" name="recovery_code" required autocomplete="off" spellcheck="false" placeholder="Enter integrity code">
+  <button class="button" type="submit">Verify integrity</button>
+</form>
 ```
 
-The final `0a` is a newline. This was the **recovery proof**, not the flag. After the recovery step, the application returned **RECOVERY VERIFIED**; I did not preserve the exact request that passed the proof back to the application.
+The retained `losvault_integrity_verification.json` records the code I submitted, the endpoint, and the HTTP status:
 
-### Investigation flow
+```json
+{
+  "entry_id": "1213",
+  "recovery_code": "5e916fab946e1f4969779e9fe0fb601d",
+  "endpoint": "/vault/evidence/1213/verify",
+  "post_http": "200"
+}
+```
 
-I started with the transparency page, identified the TLS capture index, and selected the captured session using `TLS_RSA_WITH_AES_128_GCM_SHA256`. With the corresponding RSA key, I decrypted the `.pcap` in TShark and located the `GET /internal/recovery?entry_id=1213` exchange. Its HTTP 200 response contained the hex-encoded `proof=` value shown above.
+The corresponding POST can be reproduced with the following request, provided `BASE_URL` and an authorized cookie jar are available. The command is reconstructed from the saved form and verification record, not copied from my original shell history:
 
-The TLS analysis log reported `GO: TLS DECRYPTION PRODUCED HTTP CONTENT`. Its separate `FLAG_CANDIDATES: 0` result made sense: the decrypted response contained a recovery proof rather than the final flag.
+```bash
+# Supply BASE_URL and an authorized session cookie jar yourself.
+curl -fsS -b session.cookies -X POST \
+  --data-urlencode 'recovery_code=5e916fab946e1f4969779e9fe0fb601d' \
+  "$BASE_URL/vault/evidence/1213/verify"
+```
 
-I then verified the recovery in the application. My saved `losvault_integrity_verification.json` contains **RECOVERY VERIFIED**, **Vault integrity confirmed**, and `verdict: FLAG_CANDIDATE_FOUND`, together with the flag below. I submitted that flag to GlacierCTF and it was accepted.
+The saved response body (`integrity_response.html`) and verification record show what the application returned:
+
+```text
+HTTP/1.1 200 OK
+RECOVERY VERIFIED
+Vault integrity confirmed.
+The supplied integrity code matches the audit service's protected record.
+FLAG gctf{7ru57_15_ju57_4_f4c70r1z4710n_4w4y}
+```
+
+The distinction matters: the TLS capture revealed an **integrity code**, not the flag. The flag appeared only after I submitted that code to the application's verification endpoint.
+
+### Evidence and reproducibility
+
+I retained the PCAP and its HTTP download headers, `evidence_1213.json`, the saved evidence page, the RSA key and matching certificate, `tls_decrypted_analysis.txt`, `tls_decryption_debug.log`, `losvault_integrity_verification.json`, and `integrity_response.html`. The archived PCAP has this recorded SHA-256:
+
+```text
+a971af4580253fd8fe9ace84b829696be816a98b8ff188b97aef35c362594aa1
+```
+
+With the PCAP and matching private key, the documented TShark and Python commands reproduce the TLS inspection and proof decoding. The form, submitted code, successful HTTP response, and flag are also supported by retained records.
+
+The original method of obtaining the RSA private key and the exact authentication commands for the downloads and POST are not preserved. I have kept that boundary explicit rather than inventing a missing step. The credentials and private key must remain outside the public repository.
 
 ### Flag
-
-I submitted this flag to GlacierCTF and it was accepted:
 
 ```text
 gctf{7ru57_15_ju57_4_f4c70r1z4710n_4w4y}
 ```
 
-The proof I recovered from the decrypted HTTP response was:
-
-```text
-proof=5e916fab946e1f4969779e9fe0fb601d
-```
-
 ### Takeaway
 
-The key to LosVault was recognizing that the capture index and RSA private key mattered more than the visible health-check message. Because the captured TLS 1.2 session used RSA key exchange without forward secrecy, I could decrypt the recorded handshake and recover the internal HTTP proof. It was a reminder that protecting the server private key is critical when historical traffic can be decrypted with it.
+The decisive observation was the cipher suite: the recorded session used RSA key transport rather than an ephemeral key exchange. Once I had the corresponding server private key, TShark could decrypt the captured traffic and expose a recovery code that the application's own verification form accepted.
+
+More generally, TLS sessions without forward secrecy can lose their confidentiality retroactively if the server's RSA private key is compromised. The application-side consequence here was not merely disclosure of an internal request, but the ability to complete the vault's recovery flow.
