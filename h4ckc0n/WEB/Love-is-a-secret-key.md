@@ -9,7 +9,7 @@
 
 Shirogane secretly ordered festival supplies. The challenge asks what he bought and why he hid the purchase from Shinomiya. The store exposes an order tracker, but downloading an invoice requires a session belonging to its buyer.
 
-The path to the invoice was:
+My exploitation path was:
 
 ```text
 Order tracker → buyer's username and user ID
@@ -19,7 +19,7 @@ Order tracker → buyer's username and user ID
 
 ### Finding the target order
 
-The public `/love/track` form accepts a `username` and numeric `order_id`. Testing existing order IDs led to order `1337`. The internal procurement notice at `/love/internal-notice` identified its account as `kaicho`, and the tracker confirmed:
+I started with the public `/love/track` form, which accepts a `username` and a numeric `order_id`. Testing order IDs led me to order `1337`. The procurement notice at `/love/internal-notice` identified the account as `kaicho`, and I confirmed the corresponding details in the tracker:
 
 ```text
 Order ID: 1337
@@ -28,28 +28,28 @@ User ID: 66066
 Status: Dispatched
 ```
 
-Opening `/love/invoice/1337` without a matching session redirected to the tracker with an authentication error. A legitimate test account showed that the application stores `user_id` and `username` in the signed `love_session` cookie.
+When I opened `/love/invoice/1337` without the buyer's session, the application redirected me to the tracker with an authentication error. I inspected a session from a legitimate test account and found that the signed `love_session` cookie contained `user_id` and `username`.
 
 ### Finding the signing key
 
-The store's `/love/robots.txt` listed two pages outside the normal navigation:
+I checked `/love/robots.txt` and found two paths outside the normal navigation:
 
 ```text
 Disallow: /internal-notice
 Disallow: /maintenance
 ```
 
-The maintenance page exposed the Flask session signing secret:
+Following `/love/maintenance` exposed the Flask session signing secret:
 
 ```text
 SECRET_KEY = love_is_war
 ```
 
-I verified the exposed key offline against a legitimate test session cookie. Its signature matched Flask's session signing scheme, using the `cookie-session` salt and HMAC-SHA1. This confirmed that the leaked key could be used to forge valid session cookies without knowing the original user's credentials.
+I verified the exposed key offline against the legitimate test session cookie. The signature matched Flask's session signing scheme with the `cookie-session` salt and HMAC-SHA1. With the key known, I could sign a new session carrying the buyer's identifiers without obtaining the buyer's password.
 
 ### Forging the buyer session
 
-With the exposed key and the buyer's identifiers, the following script creates a signed session and requests the invoice:
+I used the exposed key and the identifiers from the tracker to forge the buyer's session. This Python script constructs the signed cookie, requests the protected invoice, and saves the returned PDF:
 
 ```python
 import base64
@@ -88,14 +88,14 @@ open("invoice-1337.pdf", "wb").write(pdf)
 print(f"Downloaded {len(pdf)} PDF bytes")
 ```
 
-The server returned a PDF. Its content revealed the purchase: **100 Crimson Heart Mylar Balloons**. The buyer's note explained why it was secret:
+The forged session worked: I received the invoice PDF and found that Shirogane had ordered **100 Crimson Heart Mylar Balloons**. The buyer's note explained the secrecy:
 
 > Deliver discreetly behind the gym before the festival bonfire.  
 > Do NOT let Shinomiya see this.
 
 ### Flag
 
-The invoice's confidential order reference contained the flag:
+The confidential order reference on the invoice contained the flag:
 
 ```text
 d4rk{k4ich0_l0v3s_Sh1n0miy4}
@@ -103,4 +103,4 @@ d4rk{k4ich0_l0v3s_Sh1n0miy4}
 
 ### Takeaway
 
-The order tracker exposed the buyer's identifiers, but the critical vulnerability was the disclosure of Flask's SECRET_KEY through a publicly accessible maintenance page. With the signing key compromised, an attacker could forge a valid session for another user and bypass the invoice's authentication check. This demonstrates why signed client-side sessions depend entirely on protecting the server's signing secret.
+The tracker gave me the account identifiers, but the exposed Flask `SECRET_KEY` was what made the bypass possible. Flask's signed client-side sessions protect against modification only while that key remains secret. Once I had it, I could create a valid cookie for the buyer and access the invoice without the buyer's credentials. The failure was not in HMAC itself; it was exposing the key used to trust client-controlled session data.
