@@ -27,7 +27,7 @@ Five challenges that best illustrate the range of techniques covered here:
 | **[AgilePaste 3](NNS-CTF/WEB/AgilePaste-3.md)** | Web | A duplicate-key ETF parser differential, forged `Jason.Fragment` and `NEW_FUN_EXT` closure, AtomVM-to-JavaScript execution, and recovery of a secret paste through browser navigation history. |
 | **[Proto Prism](GlacierCTF/WEB/Proto-Prism.md)** | Web | Turning a `.proto` upload into compiler argument injection, plugin execution, and a constrained binary-to-shell payload. |
 | **[brainrot-revenge](GlacierCTF/PWN/brainrot-revenge.md)** | Pwn / Kernel | Two-stage low-level exploitation, a corrupted kernel call path, and ATA PIO disk access to recover the flag. |
-| **[El Clásico](GlacierCTF/Crypto/El-Cl%C3%A1sico.md)** | Crypto | Exploiting underconstrained gnark hints in a Groth16 circuit to construct an accepted proof. |
+| **[El Clásico](GlacierCTF/CRYPTO/El-Cl%C3%A1sico.md)** | Crypto | Exploiting underconstrained gnark hints in a Groth16 circuit to construct an accepted proof. |
 | **[thin-ice](GlacierCTF/MISC/thin-ice.md)** | Misc | Using Git `REF_DELTA` processing and `receive-pack` behavior as an oracle for object and byte recovery. |
 
 ## Writeup index
@@ -76,7 +76,7 @@ For me, the **root cause matters as much as the exploit**: parser disagreements,
 ```text
 Writeups-CTF2026/
 ├── GlacierCTF/
-│   ├── Crypto/
+│   ├── CRYPTO/
 │   ├── MISC/
 │   ├── PWN/
 │   └── WEB/
