@@ -176,7 +176,7 @@ The following Python script consolidates the attack into a single implementation
 
 I put this script together from the commands and tests I used during the challenge. I verified the individual steps and recovered the flag, but I have not rerun this consolidated version end to end.
 
-The script expects the official `example.zip` at `/root/fork3/proto-prism/example.zip`, along with `curl` and access to the instance manager at `challs.glacierctf.com:13376`. The service may no longer be available after the competition.
+For reproduction, save the script as `exploit.py`, place the official `example.zip` in the same directory, and run `python3 exploit.py` from that directory. The script also requires `curl` and access to the instance manager at `challs.glacierctf.com:13376`. The service may no longer be available after the competition.
 
 ```python
 import socket
@@ -188,8 +188,8 @@ import json
 import time
 from pathlib import Path
 
-ROOT = Path('/root/fork3/proto-prism')
-RUN = ROOT / 'phase29'
+ROOT = Path.cwd()
+RUN = ROOT / 'output'
 RUN.mkdir(parents=True, exist_ok=True)
 
 EXAMPLE = ROOT / 'example.zip'
