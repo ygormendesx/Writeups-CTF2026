@@ -41,7 +41,7 @@ Five challenges that best illustrate the range of techniques covered here:
 | Web | [Proto Prism](GlacierCTF/WEB/Proto-Prism.md) | `protoc` response-file argument injection and plugin execution |
 | Pwn | [brainrot](GlacierCTF/PWN/brainrot.md) | Format string, stack disclosure, instruction-pointer control, and shellcode |
 | Pwn / Kernel | [brainrot-revenge](GlacierCTF/PWN/brainrot-revenge.md) | Multi-stage exploitation and raw disk-sector access |
-| Crypto | [El Clásico](GlacierCTF/Crypto/El-Cl%C3%A1sico.md) | Groth16 circuit weaknesses and proof forgery |
+| Crypto | [El Clásico](GlacierCTF/CRYPTO/El-Cl%C3%A1sico.md) | Groth16 circuit weaknesses and proof forgery |
 | Misc | [thin-ice](GlacierCTF/MISC/thin-ice.md) | Git packfile `REF_DELTA` validation oracle |
 | Misc | [Sensory Box](GlacierCTF/MISC/Sensory-Box.md) | Secret-dependent integrity check used as a bit oracle |
 
