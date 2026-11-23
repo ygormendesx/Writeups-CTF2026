@@ -206,7 +206,7 @@ In Phase 28, I used **9 packfiles, 32 Git connections, and 6,930 checked referen
 
 This Python script consolidates the **final byte-extraction stage**, after I had already recovered the commit ID, blob ID, and 27-byte blob size. It starts a challenge instance, solves PoW using my existing kCTF helper, checks the Git advertisement, runs nine three-byte batches, verifies the control responses, and checks the recovered blob SHA-1.
 
-The script uses the Python standard library and my existing PoW helper at `/root/fork3/thinice/kctf_pow.py`. For reproduction, save it as `exploit.py` and run `python3 exploit.py` in the challenge environment with that helper available. It does not repeat the earlier tree-ID and blob-ID recovery phases.
+The script uses the Python standard library and the kCTF PoW helper. For reproduction, save it as `exploit.py`, place `kctf_pow.py` alongside it, and run `python3 exploit.py` from that directory while the challenge service is available. It does not repeat the earlier tree-ID and blob-ID recovery phases.
 
 ```python
 import hashlib
@@ -223,7 +223,7 @@ HOST = "challs.glacierctf.com"
 HEAD = "2c7c30925427d63273b2fb14c7b81c6fe4197074"
 BLOB = "5c5955cf03e044090e9db2f2280fe08acdb1c5e1"
 SIZE = 27
-SOLVER = "/root/fork3/thinice/kctf_pow.py"
+SOLVER = "./kctf_pow.py"
 
 def oid(kind, data):
     raw = kind.encode() + b" " + str(len(data)).encode() + b"\0" + data
