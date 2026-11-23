@@ -99,6 +99,14 @@ The payloads, scripts, and exploitation techniques are provided to explain vulne
 
 Flags are retained as part of the completed challenge documentation. Original challenge instances may no longer be accessible, and some exploits depend on the specific environment provided by the organizers.
 
+
+## License
+
+- **Exploit code and scripts** (code blocks in the writeups): [MIT](LICENSE)
+- **Written content** (analysis and explanations): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Third-party code and challenge materials remain subject to their respective licenses.
+
 ---
 
 ## Contact
