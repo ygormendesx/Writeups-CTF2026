@@ -25,11 +25,7 @@ Six-round shell challenge
 
 ### Challenge behavior and attack surface
 
-I examined the local challenge files under:
-
-```text
-/root/fork3/sensory_lab/sensory_box
-```
+I examined the extracted challenge files in a local directory, represented here as `./handout/`. The handout is not included in this repository.
 
 The challenge uses six secret files with the following naming pattern:
 
@@ -88,11 +84,7 @@ I connected to the challenge service at:
 challs.glacierctf.com:13377
 ```
 
-Each connection required a Google kCTF-style proof of work. I used the local solver at:
-
-```text
-/root/fork3/sensory_box/kctf_pow.py
-```
+Each connection required a Google kCTF-style proof of work. I used Google's kCTF proof-of-work helper, `kctf_pow.py`. For reproduction, place `kctf_pow.py` beside `exploit.py` (referenced as `./kctf_pow.py`).
 
 I used a remote wrapper to solve the proof of work, enter the six-round interaction, submit the conditional mutation in the selected round, and interpret the final integrity response. I exited all other rounds without altering their protected dice files.
 
