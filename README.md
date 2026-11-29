@@ -12,25 +12,38 @@
 
 ## About
 
-This repository is a curated collection of CTF challenges I solved in 2026. I document the challenges that pushed me to investigate an unusual behavior, understand an implementation detail, or connect multiple vulnerabilities into a working exploit.
+This repository is a curated collection of CTF challenges I solved in 2026. I document the challenges that pushed me to investigate unusual behavior, understand implementation details, or connect multiple vulnerabilities into a working exploit.
 
-The goal is not simply to show a flag. I want each writeup to explain **what I observed, how I tested my hypothesis, why the exploit worked, and what the underlying weakness teaches us**.
+The goal is not simply to show a flag. I want each writeup to explain **what I observed, how I tested my hypotheses, why the exploit worked, and what the underlying weakness teaches us**.
 
 The writeups are written in the first person and focus on the technical path I followed. Depending on the challenge, they include source or binary analysis, payload construction, scripts, validation results, and a short takeaway. Complex solutions include integrated exploit code where practical; other entries focus on the relevant steps and evidence.
 
 ## Featured writeups
 
-Five challenges that best illustrate the range of techniques covered here:
+Seven challenges that illustrate different investigation methods and exploitation techniques:
 
 | Challenge | Category | Why it's worth reading |
 | --- | --- | --- |
 | **[AgilePaste 3](NNS-CTF/WEB/AgilePaste-3.md)** | Web | A duplicate-key ETF parser differential, forged `Jason.Fragment` and `NEW_FUN_EXT` closure, AtomVM-to-JavaScript execution, and recovery of a secret paste through browser navigation history. |
 | **[Proto Prism](GlacierCTF/WEB/Proto-Prism.md)** | Web | Turning a `.proto` upload into compiler argument injection, plugin execution, and a constrained binary-to-shell payload. |
+| **[Jarvis Override](L3m0nCTF/PWN/Jarvis-Override.md)** | Pwn | Combining a signed-length overflow with PIE and integrity-cookie leaks to redirect a protected callback. |
 | **[brainrot-revenge](GlacierCTF/PWN/brainrot-revenge.md)** | Pwn / Kernel | Two-stage low-level exploitation, a corrupted kernel call path, and ATA PIO disk access to recover the flag. |
+| **[Private Property](L3m0nCTF/REV/Private-Property.md)** | Reverse Engineering / Crypto | Extracting an APK from private PNG chunks, reversing a weak ECDSA nonce generator, and recovering a key with an HNP lattice. |
 | **[El Clásico](GlacierCTF/CRYPTO/El-Cl%C3%A1sico.md)** | Crypto | Exploiting underconstrained gnark hints in a Groth16 circuit to construct an accepted proof. |
 | **[thin-ice](GlacierCTF/MISC/thin-ice.md)** | Misc | Using Git `REF_DELTA` processing and `receive-pack` behavior as an oracle for object and byte recovery. |
 
 ## Writeup index
+
+### L3m0nCTF 2026
+
+| Category | Challenge | Key technique |
+| --- | --- | --- |
+| Web | [Delos Console](L3m0nCTF/WEB/Delos-Console.md) | Jinja2 SSTI, blacklist bypass through runtime string concatenation, and server-side command execution |
+| Web | [Miami Metro](L3m0nCTF/WEB/Miami-Metro.md) | Weak HS256 JWT secret, forged admin token, hidden employee record, and JPEG EXIF extraction |
+| Pwn | [Jarvis Override](L3m0nCTF/PWN/Jarvis-Override.md) | Signed-length overflow, PIE and integrity-cookie disclosure, and function-pointer redirection |
+| Pwn | [Restricted Node](L3m0nCTF/PWN/Restricted-Node.md) | Black-box VM reversing, input-filter bypass, weighted-score recovery, and instruction-budget optimization |
+| Reverse Engineering | [Private Property](L3m0nCTF/REV/Private-Property.md) | PNG chunk extraction, Android native reversing, weak ECDSA nonces, and HNP lattice recovery |
+| Misc | [VISUALIZE](L3m0nCTF/MISC/VISUALIZE.md) | Connected-case evidence analysis, homophonic substitution, and authenticated record unsealing |
 
 ### GlacierCTF 2026
 
@@ -80,6 +93,11 @@ Writeups-CTF2026/
 │   ├── MISC/
 │   ├── PWN/
 │   └── WEB/
+├── L3m0nCTF/
+│   ├── MISC/
+│   ├── PWN/
+│   ├── REV/
+│   └── WEB/
 ├── NNS-CTF/
 │   └── WEB/
 ├── Platypwn/
@@ -88,22 +106,22 @@ Writeups-CTF2026/
 ├── h4ckc0n/
 │   ├── REV/
 │   └── WEB/
+├── LICENSE
 └── README.md
 ```
 
 ## Legal notice and responsible use
 
-All writeups in this repository document challenges solved in **organizer-authorized Capture The Flag (CTF) environments**. They are published **after the respective competitions have ended**, for educational purposes, security research, and technical knowledge sharing.
+All writeups in this repository document challenges solved in **organizer-authorized Capture The Flag (CTF) environments**. Solutions are published **only after the applicable competition rules and writeup embargo periods permit disclosure**, for educational purposes, security research, and technical knowledge sharing.
 
 The payloads, scripts, and exploitation techniques are provided to explain vulnerabilities and their underlying causes. **They do not grant permission to test, access, or interfere with third-party systems.** Only use these techniques in environments you own or are explicitly authorized to assess, and comply with applicable laws and rules of engagement.
 
 Flags are retained as part of the completed challenge documentation. Original challenge instances may no longer be accessible, and some exploits depend on the specific environment provided by the organizers.
 
-
 ## License
 
-- **Exploit code and scripts** (code blocks in the writeups): [MIT](LICENSE)
-- **Written content** (analysis and explanations): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Exploit code and scripts** (original code blocks in the writeups): [MIT](LICENSE)
+- **Written content** (original analysis and explanations): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 Third-party code and challenge materials remain subject to their respective licenses.
 
@@ -111,7 +129,7 @@ Third-party code and challenge materials remain subject to their respective lice
 
 ## Contact
 
-**Ygor Mendes (aka Pl4yman)** — Offensive Security Researcher
+**Ygor Mendes (aka Pl4yman)** | Offensive Security Researcher
 
 CTF Player | Bug Bounty Hunter | **f0rk(3);** Team
 
