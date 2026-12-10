@@ -4,7 +4,6 @@
 
 **Category:** Pwn  
 **Challenge:** Salt Shed  
-**Service:** `chal.tuctf.com:30008`
 
 ### Overview
 
