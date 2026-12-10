@@ -34,6 +34,16 @@ Seven challenges that illustrate different investigation methods and exploitatio
 
 ## Writeup index
 
+### TUCTF 2026
+
+| Category | Challenge | Key technique |
+| --- | --- | --- |
+| Web | [Fresh Coat](TUCTF/WEB/Fresh-Coat.md) | One-pass path traversal bypass, PHP session upload progress, and local file inclusion leading to code execution |
+| Web | [Lizard](TUCTF/WEB/Lizard.md) | WebSocket protocol analysis, server-state-driven game automation, and latency calibration |
+| Web | [Stale Press](TUCTF/WEB/Stale-Press.md) | WordPress REST batch route confusion chained with SQL injection, administrator creation, and setuid helper execution |
+| Pwn | [Salt Shed](TUCTF/PWN/Salt-Shed.md) | Format-string leaks of stack canary and PIE, signed-length stack overflow, and ret2win stack alignment |
+| Pwn | [Twenty-One Questions](TUCTF/PWN/Twenty-One-Questions.md) | Black-box TCP service probing and shell command substitution to recover a Base64-encoded flag |
+
 ### L3m0nCTF 2026
 
 | Category | Challenge | Key technique |
@@ -102,6 +112,9 @@ Writeups-CTF2026/
 │   └── WEB/
 ├── Platypwn/
 │   ├── CRYPTO/
+│   └── WEB/
+├── TUCTF/
+│   ├── PWN/
 │   └── WEB/
 ├── h4ckc0n/
 │   ├── REV/
