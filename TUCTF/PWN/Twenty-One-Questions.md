@@ -4,7 +4,6 @@
 
 **Category:** Pwn  
 **Challenge:** Twenty-One Questions  
-**Author:** Adam Frye
 
 ### Overview
 
