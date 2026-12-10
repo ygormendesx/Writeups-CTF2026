@@ -181,7 +181,15 @@ TUCTF{Yik3s!_Y0u_F0und_m3!}
 
 ### Takeaway
 
-Twenty-One Questions was categorized as Pwn, but the exploitable primitive was **OS command injection in a remote TCP service**, not memory corruption. The challenge's guessing-game interface concealed the more consequential behavior: user-controlled question text was passed through a shell before the program reflected it in the response.
+Twenty-One Questions was a good reminder that exploitation does not always require a complex payload. Sometimes, the harder part is recognizing where the actual vulnerability lies.
+
+The challenge initially encouraged me to understand the guessing game's logic. However, the inconsistent answers and unexpected transformations in the echoed input shifted my attention toward how the service processed each question. Testing shell metacharacters and command substitution exposed the underlying command injection.
+
+Once that behavior was understood, the final exploit was straightforward: a single injected question was enough to read the Base64-encoded flag.
+
+What made this challenge interesting was the reasoning that preceded the exploit. Rather than building a sophisticated attack, I had to question the intended interaction, observe the service's behavior, and recognize that the input-processing mechanism mattered more than the game's rules.
+
+**The lesson was simple: understanding what a program actually does is often more valuable than trying to solve what it appears to ask.**
 
 The progression of tests mattered more than the size of the final payload. Quote handling suggested shell interpretation, `$(printf B)` confirmed execution, and directory enumeration identified a readable flag file. The final exploit needed only one injected question followed by Base64 decoding.
 
